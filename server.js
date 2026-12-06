@@ -75,7 +75,7 @@ const server = http.createServer(async (req, res) => {
     res.write(`event: init\ndata: ${JSON.stringify({ state: loadState(room), messages: lastMsgs.all(room), users: users(room), share: shares.get(room) || null, now: Date.now() })}\n\n`);
     broadcast(room, 'users', users(room));
     const ping = setInterval(() => res.write(': ping\n\n'), 20000);
-    req.on('close', () => {
+    res.on('close', () => {
       clearInterval(ping);
       if (shares.get(room)?.id === id) { shares.delete(room); broadcast(room, 'share', { on: false }); }
       const set = clients.get(room);
