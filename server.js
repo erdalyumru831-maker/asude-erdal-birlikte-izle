@@ -29,8 +29,7 @@ const shares = new Map();  // room -> { id, name } (ekran paylaşan kişi)
 const emptyState = () => ({ type: null, src: null, playing: false, pos: 0, at: Date.now() });
 
 function loadState(room) {
-  const r = getRoom.get(room);
-  return r ? JSON.parse(r.state) : emptyState();
+  const r = db.prepare('SELECT state FROM rooms WHERE ID = ?').get(room);  return r ? JSON.parse(r.state) : emptyState();
 }
 function saveState(room, s) { putRoom.run(room, JSON.stringify(s), Date.now()); }
 
