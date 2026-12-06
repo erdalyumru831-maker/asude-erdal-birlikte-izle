@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: birlikte-izle
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: SITE_PASSWORD
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false

@@ -1,0 +1,9 @@
+{
+  "name": "birlikte-izle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Erdal & Asude için birlikte film izleme sitesi",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22.5.0" }
+}
