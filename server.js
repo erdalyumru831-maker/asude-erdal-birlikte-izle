@@ -29,7 +29,8 @@ const shares = new Map();  // room -> { id, name } (ekran paylaşan kişi)
 const emptyState = () => ({ type: null, src: null, playing: false, pos: 0, at: Date.now() });
 
 function loadState(room) {
-  const r = db.prepare('SELECT state FROM rooms WHERE ID = ?').get(room);  return r ? JSON.parse(r.state) : emptyState();
+  const r = getRoom.get(room);
+  return r ? JSON.parse(r.state) : emptyState();
 }
 function saveState(room, s) { putRoom.run(room, JSON.stringify(s), Date.now()); }
 
@@ -39,7 +40,9 @@ function broadcast(room, event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const c of set) c.res.write(payload);
 }
-const users = (room) => [...(clients.get(room) || [])].map(c => c.name);
+// her isim listede bir kez görünür
+const users = (room) => [...new Set([...(clients.get(room) || [])].map(c => c.name))];
+const hasClient = (room, id) => [...(clients.get(room) || [])].some(c => c.id === id);
 
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -70,13 +73,18 @@ const server = http.createServer(async (req, res) => {
     const id = clean(url.searchParams.get('id'), 40);
     const c = { res, name, id };
     if (!clients.has(room)) clients.set(room, new Set());
+    // aynı sekme yeniden bağlandıysa eski bağlantısını at
+    for (const old of clients.get(room)) if (id && old.id === id) { clients.get(room).delete(old); old.res.end(); }
     clients.get(room).add(c);
     res.write(`event: init\ndata: ${JSON.stringify({ state: loadState(room), messages: lastMsgs.all(room), users: users(room), share: shares.get(room) || null, now: Date.now() })}\n\n`);
     broadcast(room, 'users', users(room));
     const ping = setInterval(() => res.write(': ping\n\n'), 20000);
-    res.on('close', () => {
+    req.on('close', () => {
       clearInterval(ping);
-      if (shares.get(room)?.id === id) { shares.delete(room); broadcast(room, 'share', { on: false }); }
+      // paylaşan kısa süreli koparsa yayını hemen kapatma
+      setTimeout(() => {
+        if (shares.get(room)?.id === id && !hasClient(room, id)) { shares.delete(room); broadcast(room, 'share', { on: false }); }
+      }, 15000);
       const set = clients.get(room);
       if (set) { set.delete(c); if (!set.size) clients.delete(room); }
       broadcast(room, 'users', users(room));
@@ -111,6 +119,7 @@ const server = http.createServer(async (req, res) => {
         broadcast(room, 'signal', { from: clean(b.from, 40), to: clean(b.to, 40), data: b.data });
       } else if (['play', 'pause', 'seek'].includes(b.kind)) {
         const pos = Math.max(0, Number(b.pos) || 0);
+        if (!s.src) { res.writeHead(204).end(); return; }
         if (b.kind === 'play') s.playing = true;
         if (b.kind === 'pause') s.playing = false;
         s.pos = pos; s.at = now;
