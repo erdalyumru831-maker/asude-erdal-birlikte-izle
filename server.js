@@ -19,10 +19,17 @@ create index if not exists idx_msg_room on messages(room, id);
 `);
 db.exec(`delete from messages where ts < ${Date.now() - 30 * 864e5}`); // 30 günden eski sohbeti temizle
 
-const getRoom = db.prepare('select state from rooms where id=?');
-const putRoom = db.prepare('insert into rooms(id,state,updated) values(?,?,?) on conflict(id) do update set state=excluded.state, updated=excluded.updated');
-const addMsg = db.prepare('insert into messages(room,name,text,ts) values(?,?,?,?)');
-const lastMsgs = db.prepare('select name,text,ts from (select * from messages where room=? order by id desc limit 50) order by id');
+// Sorguyu her kullanımda hazırla: böylece veritabanı bellekten silinmez
+// ("statement has been finalized" çökmesi bundan oluyordu)
+const query = (sql) => ({
+  get: (...a) => db.prepare(sql).get(...a),
+  all: (...a) => db.prepare(sql).all(...a),
+  run: (...a) => db.prepare(sql).run(...a),
+});
+const getRoom = query('select state from rooms where id=?');
+const putRoom = query('insert into rooms(id,state,updated) values(?,?,?) on conflict(id) do update set state=excluded.state, updated=excluded.updated');
+const addMsg = query('insert into messages(room,name,text,ts) values(?,?,?,?)');
+const lastMsgs = query('select name,text,ts from (select * from messages where room=? order by id desc limit 50) order by id');
 
 const clients = new Map(); // room -> Set<{res,name,id}>
 const shares = new Map();  // room -> { id, name } (ekran paylaşan kişi)
