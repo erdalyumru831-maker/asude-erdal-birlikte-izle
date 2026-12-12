@@ -152,6 +152,7 @@ h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
     <span id="clock"></span>
     <button class="sec" id="fwdBtn">+10</button>
     <button class="sec" id="fullBtn" aria-label="Tam ekran">⛶</button>
+    <button class="sec" id="closeBtn" aria-label="Videoyu kapat">✕</button>
   </div>
   <div id="askbar" class="hide">
     <button class="sec" data-ask="pause">⏸ Durdur de</button>
@@ -437,7 +438,12 @@ function sync(force) {
 async function applyState(s, by, kind) {
   const changed = !cur || cur.type !== s.type || cur.src !== s.src;
   cur = s; wantSince = Date.now();
-  if (!s.src) { $('empty').classList.remove('hide'); return; }
+  if (!s.src) {   // video kapatıldı
+    mountNo++; player = null; $('holder').innerHTML = ''; $('player').classList.remove('full');
+    if (!localStream && !shareFrom) $('empty').classList.remove('hide');
+    if (by) sys(by + ' videoyu kapattı.');
+    return;
+  }
   if (by && by !== name && kind) sys(by + (kind === 'play' ? ' oynattı' : kind === 'pause' ? ' durdurdu' : ' ileri/geri sardı'));
   if (changed) { if (by) sys(by + ' yeni bir video açtı.'); await mountPlayer(s); }
   else sync(true);
@@ -462,13 +468,15 @@ let dragging = false;
 $('seek').oninput = () => { dragging = true; };
 $('seek').onchange = () => { dragging = false; command('seek', Number($('seek').value)); };
 $('tap').onclick = () => { if (shareFrom) $('shareVid').play().catch(() => {}); else player?.play(); $('tap').classList.add('hide'); };
+$('closeBtn').onclick = () => post({ kind: 'load', type: 'youtube', src: '' });   // boş video = kapat
 $('fullBtn').onclick = $('fullBtn2').onclick = () => $('player').classList.toggle('full');
 const fmt = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sn = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + sn : m + ':' + sn; };
 
 setInterval(() => {
   const sharing = !!(localStream || shareFrom);
-  const on = !!(cur && cur.src && player && !sharing);
-  $('bar').classList.toggle('hide', !on);
+  const loaded = !!(cur && cur.src && !sharing);
+  const on = loaded && !!player;
+  $('bar').classList.toggle('hide', !loaded);
   $('askbar').classList.toggle('hide', !shareFrom);
   // iPhone otomatik oynatmayı engellerse kullanıcı dokunabilsin
   const blocked = on && cur.playing && !player.playing() && !player.busy() && Date.now() - wantSince > 2500 && !(player.dur() && expected(cur) >= player.dur() - 1);
