@@ -44,6 +44,16 @@ header{display:flex;gap:8px;align-items:center;padding:8px 12px;padding-top:max(
 header .grow{flex:1}
 .pill{font-size:13px;color:var(--mute);background:var(--tile);padding:7px 12px;border-radius:99px;cursor:pointer}
 #stage{position:relative;background:#000;height:min(56.25vw,38dvh);border-radius:22px;margin:0 6px;overflow:hidden}
+#player{min-width:0}
+#shield{position:absolute;inset:0;cursor:pointer}
+#tap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
+#bar,#askbar{display:flex;gap:6px;align-items:center;padding:8px 10px 0}
+#bar button,#askbar button{padding:8px 10px;font-size:13px}
+#askbar button{flex:1}
+#seek{flex:1;min-width:0;padding:0;border:0;background:none;accent-color:var(--acc)}
+#clock{font-size:11px;color:var(--mute);white-space:nowrap}
+#player.full{position:fixed;inset:0;z-index:8;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#player.full #stage{flex:1;height:auto;margin:0;border-radius:0}
 #holder,#holder video,#holder iframe,#holder #yt{width:100%;height:100%;border:0}
 #shareVid{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
 #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mute);padding:20px}
@@ -77,7 +87,8 @@ h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
 @media(min-width:801px){
  #room{grid-template-columns:1fr 380px;grid-template-rows:auto 1fr}
  header{grid-column:1/-1}
- #stage{height:auto;margin:0 0 12px 12px}
+ #player{display:flex;flex-direction:column;padding-bottom:12px}
+ #stage{flex:1;height:auto;margin:0 0 0 12px}
  aside{grid-row:2;grid-column:2}
  #modal{align-items:center}#modal .box{border-radius:22px}
 }
@@ -126,10 +137,28 @@ h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
     <span class="grow"></span>
     <button class="sec" id="leaveBtn">Çık</button>
   </header>
+  <div id="player">
   <div id="stage">
     <div id="empty">Henüz video yok.<br>Aşağıdan bir kaynak seç.</div>
     <div id="holder"></div>
+    <div id="shield" class="hide"></div>
     <video id="shareVid" class="hide" autoplay playsinline controls></video>
+    <button id="tap" class="hide">▶ Dokun ve izle</button>
+  </div>
+  <div id="bar" class="hide">
+    <button id="ppBtn" aria-label="Oynat veya durdur">▶</button>
+    <button class="sec" id="backBtn">-10</button>
+    <input type="range" id="seek" min="0" max="0" step="1" value="0" aria-label="Sar">
+    <span id="clock"></span>
+    <button class="sec" id="fwdBtn">+10</button>
+    <button class="sec" id="fullBtn" aria-label="Tam ekran">⛶</button>
+  </div>
+  <div id="askbar" class="hide">
+    <button class="sec" data-ask="pause">⏸ Durdur de</button>
+    <button class="sec" data-ask="play">▶ Devam de</button>
+    <button class="sec" data-ask="back">⏪ Geri al de</button>
+    <button class="sec" id="fullBtn2" aria-label="Tam ekran">⛶</button>
+  </div>
   </div>
   <aside>
     <nav class="tabs"><button class="on" data-tab="home">Keşfet</button><button data-tab="chat">Sohbet<i id="badge" class="hide"></i></button></nav>
@@ -150,14 +179,42 @@ h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
 <script>
 const $ = id => document.getElementById(id);
 let name = '', room = '', es = null;
-let offset = 0, cur = null, player = null, ignoreUntil = 0, hasSearch = false, tab = 'home';
-const quiet = () => Date.now() < ignoreUntil;
-const mute = (ms = 1500) => { ignoreUntil = Date.now() + ms; };
+let offset = 0, cur = null, player = null, hasSearch = false, tab = 'home', mountNo = 0, lastFix = 0, wantSince = 0;
 function toast(t, ms = 3500) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), ms); }
 const post = body => fetch('/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, name, ...body }) }).catch(() => toast('Sunucuya ulaşılamadı.'));
 
+// sekme başına kalıcı kimlik: sayfa yenilenince yeni kişi sayılma
+let myId = '';
+try { myId = sessionStorage.getItem('myId') || ''; } catch {}
+if (!myId) { myId = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('myId', myId); } catch {} }
+let shareFrom = null, sawShare = false, retryTimer = null;
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+let localStream = null, viewerPc = null; const peers = new Map(); let viewerIce = [];
+/* ---------- Bildirim ---------- */
+let audio = null, unread = 0;
+function initNotify() {   // ilk dokunuşta izin iste ve sesi aç
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+}
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = 880; g.gain.setValueAtTime(0.15, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.35);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.35);
+}
+function notify(title, body) {
+  toast(title + (body ? ': ' + body : ''), 6000); beep(); navigator.vibrate?.(200);
+  // başka sekmede/uygulamada film açıkken görünsün
+  if (document.hidden || !document.hasFocus()) {
+    document.title = '(' + (++unread) + ') Yeni mesaj';
+    try { if (window.Notification && Notification.permission === 'granted') { const n = new Notification(title, { body, tag: 'sohbet', renotify: true }); n.onclick = () => { window.focus(); n.close(); }; } } catch {}
+  }
+}
+window.addEventListener('focus', () => { unread = 0; document.title = 'Birlikte İzle'; });
+
 /* ---------- Lobi ---------- */
 document.querySelectorAll('.who').forEach(b => b.onclick = () => {
+  initNotify();
   name = b.dataset.n; room = 'erdal-asude';   // tek ortak oda
   $('lobby').classList.add('hide'); $('room').classList.remove('hide');
   $('roomPill').textContent = 'Erdal & Asude';
@@ -167,7 +224,8 @@ function leave() {
   stopShare();
   if (viewerPc) { viewerPc.close(); viewerPc = null; }
   if (es) { es.close(); es = null; }
-  cur = null; player = null; $('holder').innerHTML = ''; hideShare();
+  cur = null; player = null; mountNo++; $('holder').innerHTML = ''; shareFrom = null; hideShare();
+  $('player').classList.remove('full');
   $('msgs').innerHTML = ''; $('friends').innerHTML = ''; $('empty').classList.remove('hide');
   closeModal(); room = '';
   $('room').classList.add('hide'); $('lobby').classList.remove('hide');
@@ -188,10 +246,14 @@ function connect() {
   try { es = new EventSource('/events?room=' + encodeURIComponent(room) + '&name=' + encodeURIComponent(name) + '&id=' + myId); }
   catch { toast('Sunucuya bağlanılamadı. Siteyi sunucu çalışırken (localhost ya da yayın linki) aç; önizlemede oda çalışmaz.', 8000); return; }
   es.addEventListener('init', e => {
+    $('toast').classList.add('hide');
     const d = JSON.parse(e.data); offset = d.now - Date.now();
     $('msgs').innerHTML = ''; d.messages.forEach(m => addMsg(m, true));
     setUsers(d.users); applyState(d.state);
-    if (d.share) onShare({ on: true, ...d.share });
+    if (localStream) post({ kind: 'share', on: true, id: myId });   // koptuysa yayını yeniden duyur
+    else if (d.share) onShare({ on: true, ...d.share });
+    else if (viewerPc) { const old = viewerPc; setTimeout(() => { if (viewerPc === old && !sawShare) onShare({ on: false }); }, 8000); }
+    sawShare = !!d.share;
   });
   es.onerror = () => toast('Bağlantı koptu, yeniden bağlanıyor…', 4000);
   es.addEventListener('share', e => onShare(JSON.parse(e.data)));
@@ -215,7 +277,9 @@ function addMsg(m, quietly) {
   const d = document.createElement('div'); d.className = 'm' + (m.name === name ? ' me' : '');
   const b = document.createElement('b'); b.textContent = m.name + ': ';
   d.append(b, document.createTextNode(m.text)); $('msgs').append(d); $('msgs').scrollTop = 1e9;
-  if (!quietly && tab !== 'chat' && m.name !== name) $('badge').classList.remove('hide');
+  if (quietly || m.name === name) return;
+  if (tab !== 'chat') $('badge').classList.remove('hide');
+  if (tab !== 'chat' || document.hidden || !document.hasFocus() || $('player').classList.contains('full') || localStream) notify(m.name, m.text);
 }
 function sys(t) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = t; $('msgs').append(d); $('msgs').scrollTop = 1e9; }
 $('chatform').onsubmit = e => { e.preventDefault(); const t = $('chatIn').value.trim(); if (t) post({ kind: 'chat', text: t }); $('chatIn').value = ''; };
@@ -237,9 +301,23 @@ function parseLink(s) {
   }
   return { error: 'Geçerli bir link değil.' };
 }
-function loadFrom(text) {
+function canPlay(src) {
+  return new Promise(res => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    const done = ok => { clearTimeout(t); v.onloadedmetadata = v.onerror = null; v.removeAttribute('src'); v.load(); res(ok); };
+    const t = setTimeout(() => done(false), 15000);
+    v.onloadedmetadata = () => done(true); v.onerror = () => done(false);
+    v.src = src; v.load();
+  });
+}
+async function loadFrom(text) {
   const r = parseLink(text);
   if (r.error) { toast(r.error, 5000); return false; }
+  if (r.type === 'file') {
+    toast('Link kontrol ediliyor…', 16000);
+    if (!await canPlay(r.src)) { toast('Bu link açılamıyor. Sayfa linki değil, doğrudan video dosyası (.mp4) gerekir. Drive videosu herkese açık olmalı; Google yine de engelleyebilir.', 8000); return false; }
+    $('toast').classList.add('hide');
+  }
   post({ kind: 'load', type: r.type, src: r.src }); return true;
 }
 
@@ -271,7 +349,7 @@ function openSource(kind) {
   mk('h2', { textContent: cfg.t }); mk('p', { textContent: cfg.hint });
   const pasteRow = mk('form', { className: 'row' });
   const pin = mk('input', { placeholder: 'Linki yapıştır…' }, pasteRow); mk('button', { textContent: 'Aç' }, pasteRow);
-  pasteRow.onsubmit = e => { e.preventDefault(); if (pin.value.trim() && loadFrom(pin.value)) closeModal(); };
+  pasteRow.onsubmit = e => { e.preventDefault(); const v = pin.value.trim(); if (v) { closeModal(); loadFrom(v); } };
   const results = mk('div');
   if (cfg.search) {
     const sRow = mk('form', { className: 'row' });
@@ -308,59 +386,116 @@ function loadYT() {
 }
 function expected(s) { return s.pos + (s.playing ? (Date.now() + offset - s.at) / 1000 : 0); }
 
+// Komutlar yalnızca kendi düğmelerimizden gider. Oynatıcının takılması,
+// durması veya gecikmesi karşı tarafa ASLA komut göndermez.
 async function mountPlayer(s) {
-  $('holder').innerHTML = ''; player = null; $('empty').classList.add('hide');
+  const no = ++mountNo;
+  $('holder').innerHTML = ''; player = null; lastFix = 0; $('empty').classList.add('hide');
   if (s.type === 'youtube') {
     await loadYT();
+    if (no !== mountNo) return;
     const div = document.createElement('div'); div.id = 'yt'; $('holder').append(div);
-    await new Promise(resolve => {
-      const yt = new YT.Player('yt', { videoId: s.src, playerVars: { playsinline: 1, rel: 0 }, events: {
-        onReady: () => {
-          player = { type: 'youtube', play: () => yt.playVideo(), pause: () => yt.pauseVideo(), seek: t => yt.seekTo(t, true), time: () => yt.getCurrentTime(), playing: () => yt.getPlayerState() === 1 };
-          resolve();
-        },
-        onStateChange: ev => {
-          if (quiet() || !player) return;
-          if (ev.data === 1) post({ kind: 'play', pos: yt.getCurrentTime() });
-          if (ev.data === 2) post({ kind: 'pause', pos: yt.getCurrentTime() });
-        } } });
-    });
+    const yt = new YT.Player('yt', { videoId: s.src, playerVars: { playsinline: 1, rel: 0, controls: 0, disablekb: 1, fs: 0 }, events: {
+      onReady: () => {
+        if (no !== mountNo) return;
+        player = { play: () => yt.playVideo(), pause: () => yt.pauseVideo(), seek: t => yt.seekTo(t, true),
+          time: () => yt.getCurrentTime() || 0, dur: () => yt.getDuration() || 0,
+          playing: () => yt.getPlayerState() === 1, busy: () => yt.getPlayerState() === 3 };
+        sync(true);
+      },
+      onError: () => toast('Bu YouTube videosu site içinde açılamıyor. Başka bir video dene.', 6000),
+    } });
   } else {
-    const v = document.createElement('video'); v.src = s.src; v.controls = true; v.playsInline = true; $('holder').append(v);
-    v.onplay = () => { if (!quiet()) post({ kind: 'play', pos: v.currentTime }); };
-    v.onpause = () => { if (!quiet()) post({ kind: 'pause', pos: v.currentTime }); };
-    v.onseeked = () => { if (!quiet()) post({ kind: 'seek', pos: v.currentTime }); };
-    v.onerror = () => toast('Video açılamadı. Link doğrudan bir video dosyası olmalı (Drive ise herkese açık paylaşılmalı).', 6000);
-    player = { type: 'file', play: () => v.play().catch(() => toast('Oynatmak için ekrana bir kez dokun.')), pause: () => v.pause(), seek: t => { v.currentTime = t; }, time: () => v.currentTime, playing: () => !v.paused };
+    const v = document.createElement('video'); v.playsInline = true; v.preload = 'auto'; v.src = s.src; $('holder').append(v);
+    v.onloadedmetadata = () => {
+      if (no !== mountNo) return;
+      player = { play: () => v.play().catch(() => {}), pause: () => v.pause(), seek: t => { v.currentTime = t; },
+        time: () => v.currentTime, dur: () => v.duration || 0,
+        playing: () => !v.paused, busy: () => v.seeking || (!v.paused && v.readyState < 3) };
+      sync(true);
+    };
+    v.onerror = () => toast('Video açılamadı. Başka bir link dene.', 6000);
   }
+}
+
+// yalnızca BU cihazı odanın durumuna getirir
+function sync(force) {
+  if (!player || !cur || !cur.src || localStream || shareFrom) return;
+  const dur = player.dur();
+  const t = dur ? Math.min(expected(cur), dur) : expected(cur);
+  const ended = dur && t >= dur - 1;
+  const drift = Math.abs(player.time() - t);
+  const now = Date.now();
+  if (force || (!player.busy() && !ended && drift > (cur.playing ? 2 : 1) && now - lastFix > 6000)) {
+    if (drift > 0.5) player.seek(t);
+    lastFix = now;
+  }
+  if (cur.playing && !ended && !player.playing() && !player.busy()) player.play();
+  if (!cur.playing && player.playing()) player.pause();
 }
 
 async function applyState(s, by, kind) {
   const changed = !cur || cur.type !== s.type || cur.src !== s.src;
-  cur = s;
+  cur = s; wantSince = Date.now();
   if (!s.src) { $('empty').classList.remove('hide'); return; }
-  mute(2500);
-  if (changed) { await mountPlayer(s); if (by) sys(by + ' yeni bir video açtı.'); }
-  if (!player) return;
-  const t = expected(s);
-  if (changed || Math.abs(player.time() - t) > 1.2) player.seek(t);
-  if (s.playing && !player.playing()) player.play();
-  if (!s.playing && player.playing()) player.pause();
   if (by && by !== name && kind) sys(by + (kind === 'play' ? ' oynattı' : kind === 'pause' ? ' durdurdu' : ' ileri/geri sardı'));
-  mute(1200);
+  if (changed) { if (by) sys(by + ' yeni bir video açtı.'); await mountPlayer(s); }
+  else sync(true);
 }
 
+/* ---------- Kontroller ---------- */
+const now_ = () => player ? player.time() : 0;
+function command(kind, pos) {
+  if (!cur || !cur.src || !player) return;
+  const dur = player.dur(); pos = Math.max(0, dur ? Math.min(pos, dur) : pos);
+  // önce kendi cihazında hemen uygula (dokunma hareketi iPhone için gerekli)
+  cur = { ...cur, pos, at: Date.now() + offset, playing: kind === 'play' ? true : kind === 'pause' ? false : cur.playing };
+  wantSince = Date.now(); sync(true);
+  post({ kind, pos });
+}
+const toggle = () => cur?.playing ? command('pause', now_()) : command('play', now_());
+$('ppBtn').onclick = toggle;
+$('shield').onclick = toggle;
+$('backBtn').onclick = () => command('seek', now_() - 10);
+$('fwdBtn').onclick = () => command('seek', now_() + 10);
+let dragging = false;
+$('seek').oninput = () => { dragging = true; };
+$('seek').onchange = () => { dragging = false; command('seek', Number($('seek').value)); };
+$('tap').onclick = () => { if (shareFrom) $('shareVid').play().catch(() => {}); else player?.play(); $('tap').classList.add('hide'); };
+$('fullBtn').onclick = $('fullBtn2').onclick = () => $('player').classList.toggle('full');
+const fmt = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sn = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + sn : m + ':' + sn; };
+
+setInterval(() => {
+  const sharing = !!(localStream || shareFrom);
+  const on = !!(cur && cur.src && player && !sharing);
+  $('bar').classList.toggle('hide', !on);
+  $('askbar').classList.toggle('hide', !shareFrom);
+  // iPhone otomatik oynatmayı engellerse kullanıcı dokunabilsin
+  const blocked = on && cur.playing && !player.playing() && !player.busy() && Date.now() - wantSince > 2500 && !(player.dur() && expected(cur) >= player.dur() - 1);
+  const yt = on && cur.type === 'youtube';
+  // YouTube'da engellenince kalkan kalkar; dokunuş doğrudan videoya gider
+  $('shield').classList.toggle('hide', !on || (yt && blocked));
+  if (!shareFrom) $('tap').classList.toggle('hide', !blocked || yt);
+  if (!on) return;
+  sync(false);
+  $('ppBtn').textContent = cur.playing ? '⏸' : '▶';
+  const dur = player.dur();
+  $('seek').max = Math.floor(dur);
+  if (!dragging) $('seek').value = Math.floor(player.time());
+  $('clock').textContent = fmt(dragging ? Number($('seek').value) : player.time()) + ' / ' + fmt(dur);
+}, 700);
+
 /* ---------- Ekran paylaşımı (WebRTC) ---------- */
-const myId = Math.random().toString(36).slice(2, 10);
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-let localStream = null, viewerPc = null; const peers = new Map(); let viewerIce = [];
 const sig = (to, data) => post({ kind: 'signal', from: myId, to, data });
 const setShareLabel = t => { const s = $('tile-screen')?.querySelector('span'); if (s) s.textContent = t; };
 
 async function toggleShare() {
   if (localStream) return stopShare();
   if (!navigator.mediaDevices?.getDisplayMedia) return toast('Bu cihaz ekran paylaşımını başlatamıyor. Bilgisayardan dene; telefondan izleyebilirsin.', 6000);
-  try { localStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); } catch { return; }
+  try { localStream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } }); } catch { return; }
+  localStream.getAudioTracks().forEach(t => { t.contentHint = 'music'; });
+  localStream.getVideoTracks()[0].contentHint = 'motion';   // film: netlikten önce akıcılık
+  player?.pause();
   localStream.getVideoTracks()[0].onended = stopShare;
   showShare(localStream, true); setShareLabel('Paylaşımı durdur');
   post({ kind: 'share', on: true, id: myId });
@@ -370,23 +505,57 @@ function stopShare() {
   if (!localStream) return;
   localStream.getTracks().forEach(t => t.stop()); localStream = null;
   peers.forEach(pc => pc.close()); peers.clear();
-  post({ kind: 'share', on: false, id: myId }); hideShare(); setShareLabel('Ekran paylaş');
+  post({ kind: 'share', on: false, id: myId }); hideShare(); setShareLabel('Ekran paylaş'); sync(true);
 }
 function showShare(stream, mine) {
   const v = $('shareVid'); v.srcObject = stream; v.muted = mine;
   v.classList.remove('hide'); $('holder').classList.add('hide'); $('empty').classList.add('hide');
-  v.play().catch(() => toast('Yayını başlatmak için ekrana dokun.'));
+  v.play().catch(() => $('tap').classList.remove('hide'));
+  if (!mine) player?.pause();
+  $('shield').classList.add('hide');
 }
 function hideShare() {
+  $('tap').classList.add('hide');
   const v = $('shareVid'); v.srcObject = null; v.classList.add('hide'); $('holder').classList.remove('hide');
   if (!cur || !cur.src) $('empty').classList.remove('hide');
 }
+function dropViewer() { clearTimeout(retryTimer); if (viewerPc) { viewerPc.close(); viewerPc = null; } }
 function onShare(s) {
-  if (!s.on) { if (viewerPc) { viewerPc.close(); viewerPc = null; } if (!localStream) hideShare(); return; }
+  sawShare = !!s.on;
+  if (!s.on) { shareFrom = null; dropViewer(); if (!localStream) { hideShare(); sync(true); } return; }
   if (s.id === myId) return;
-  if (viewerPc) { viewerPc.close(); viewerPc = null; }
-  viewerIce = []; sys(s.name + ' ekranını paylaşıyor.');
+  // yayın zaten akıyorsa baştan kurma
+  if (shareFrom === s.id && viewerPc && !['failed', 'closed', 'disconnected'].includes(viewerPc.connectionState)) return;
+  if (shareFrom !== s.id) sys(s.name + ' ekranını paylaşıyor.');
+  shareFrom = s.id; dropViewer(); viewerIce = [];
   sig(s.id, { type: 'want' });
+}
+document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => { if (shareFrom) { sig(shareFrom, { type: 'ask', a: b.dataset.ask }); toast('İstek gönderildi.', 2000); } });
+// bağlantı bozulursa yayını yeniden iste
+function watch(pc, from) {
+  pc.onconnectionstatechange = () => {
+    if (pc !== viewerPc) return;
+    clearTimeout(retryTimer);
+    const retry = () => { if (pc === viewerPc && shareFrom === from && pc.connectionState !== 'connected') { sig(from, { type: 'want' }); retryTimer = setTimeout(retry, 8000); } };
+    if (pc.connectionState === 'failed') retry();
+    else if (pc.connectionState === 'disconnected') retryTimer = setTimeout(retry, 5000);
+  };
+}
+// film sesi: stereo ve yüksek bit hızı (varsayılan konuşma ayarıdır)
+function hifi(d) {
+  let sdp = d.sdp;
+  for (const [, pt] of d.sdp.matchAll(/a=rtpmap:(\d+) opus\/48000/gi))
+    sdp = sdp.replace(new RegExp('a=fmtp:' + pt + ' [^\r\n]*'), l => l + ';stereo=1;sprop-stereo=1;maxaveragebitrate=192000');
+  return { type: d.type, sdp };
+}
+async function smooth(pc) {
+  for (const sn of pc.getSenders()) {
+    if (sn.track?.kind !== 'video') continue;
+    const p = sn.getParameters(); if (!p.encodings?.length) continue;
+    p.encodings[0].maxBitrate = 2500000; p.encodings[0].maxFramerate = 30;
+    p.degradationPreference = 'maintain-framerate';
+    await sn.setParameters(p).catch(() => {});
+  }
 }
 const addIce = (pc, c) => { if (pc.remoteDescription) pc.addIceCandidate(c).catch(() => {}); else (pc._q || (pc._q = [])).push(c); };
 const flushIce = pc => { (pc._q || []).forEach(c => pc.addIceCandidate(c).catch(() => {})); pc._q = []; };
@@ -394,36 +563,35 @@ const flushIce = pc => { (pc._q || []).forEach(c => pc.addIceCandidate(c).catch(
 async function onSignal(m) {
   if (m.to !== myId) return;
   const d = m.data || {};
-  if (d.type === 'want' && localStream) {
+  if (d.type === 'ask' && localStream) {
+    const t = { pause: 'durdurmanı', play: 'devam ettirmeni', back: 'biraz geri almanı' }[d.a];
+    if (t) { const msg = 'Karşı taraf ' + t + ' istiyor.'; sys(msg); notify(msg, ''); }
+  } else if (d.type === 'want' && localStream) {
     peers.get(m.from)?.close();
     const pc = new RTCPeerConnection(ICE); peers.set(m.from, pc);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     pc.onicecandidate = e => e.candidate && sig(m.from, { type: 'ice', c: e.candidate });
-    await pc.setLocalDescription(await pc.createOffer());
+    await pc.setLocalDescription(hifi(await pc.createOffer()));
     sig(m.from, { type: 'offer', sdp: pc.localDescription });
+
   } else if (d.type === 'offer') {
     if (viewerPc) viewerPc.close();
     const pc = viewerPc = new RTCPeerConnection(ICE);
+    watch(pc, m.from);
     pc.ontrack = e => showShare(e.streams[0], false);
     pc.onicecandidate = e => e.candidate && sig(m.from, { type: 'ice', c: e.candidate });
     await pc.setRemoteDescription(d.sdp);
     viewerIce.forEach(c => addIce(pc, c)); viewerIce = []; flushIce(pc);
-    await pc.setLocalDescription(await pc.createAnswer());
+    await pc.setLocalDescription(hifi(await pc.createAnswer()));
     sig(m.from, { type: 'answer', sdp: pc.localDescription });
   } else if (d.type === 'answer') {
-    const pc = peers.get(m.from); if (pc) { await pc.setRemoteDescription(d.sdp); flushIce(pc); }
+    const pc = peers.get(m.from); if (pc) { await pc.setRemoteDescription(d.sdp); flushIce(pc); await smooth(pc); }
   } else if (d.type === 'ice') {
     const pc = localStream ? peers.get(m.from) : viewerPc;
     if (pc) addIce(pc, d.c); else if (!localStream) viewerIce.push(d.c);
   }
 }
 
-// YouTube'da sarma algılama (API seek olayı vermez)
-setInterval(() => {
-  if (!player || !cur || quiet() || player.type !== 'youtube') return;
-  const t = expected(cur), now = player.time();
-  if (Math.abs(now - t) > 2.5) post({ kind: 'seek', pos: now });
-}, 700);
 </script>
 </body>
 </html>
