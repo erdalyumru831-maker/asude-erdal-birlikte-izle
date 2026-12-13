@@ -194,13 +194,9 @@ let myId = '';
 try { myId = sessionStorage.getItem('myId') || ''; } catch {}
 if (!myId) { myId = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('myId', myId); } catch {} }
 let shareFrom = null, sawShare = false, retryTimer = null;
-// STUN + TURN. Farklı ağlarda (mobil veri, CGNAT, okul/iş Wi-Fi) bağlantı için TURN şart.
-// Not: openrelay ücretsiz/herkese açık bir test TURN'üdür, yoğunlukta yavaşlayabilir.
-// Kendi TURN'ünü kurarsan/alırsan sunucunun /api/config yanıtına  ice:[{urls,username,credential}]  ekle; otomatik kullanılır.
-const ICE = { iceCandidatePoolSize: 2, iceServers: [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
-] };
+// Varsayılan: sadece STUN (doğrudan bağlantı = en iyi kalite, eskisi gibi).
+// TURN gerekirse sunucuda TURN_URL / TURN_USER / TURN_PASS ayarla; /api/config ile otomatik gelir.
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
 let localStream = null, viewerPc = null; const peers = new Map(); let viewerIce = [];
 /* ---------- Bildirim ---------- */
 let audio = null, unread = 0;
