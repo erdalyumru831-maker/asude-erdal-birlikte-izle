@@ -86,6 +86,7 @@ h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
 .row{display:flex;gap:8px}
 .res{display:flex;gap:12px;padding:8px;border-radius:12px;cursor:pointer}.res:hover{background:var(--tile)}
 .res img{width:130px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}.res small{color:var(--mute)}
+#typing{color:var(--mute);font-size:13px;font-style:italic;padding:2px 2px 0}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#33373b;padding:10px 16px;border-radius:12px;z-index:10;max-width:90vw;text-align:center}
 @media(min-width:801px){
  #room{grid-template-columns:1fr 380px;grid-template-rows:auto 1fr}
@@ -172,6 +173,7 @@ h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
     </section>
     <section class="pane hide" id="tab-chat">
       <div id="msgs"></div>
+      <div id="typing" class="hide"></div>
       <form id="chatform"><input id="chatIn" placeholder="Mesaj yaz…" maxlength="500" autocomplete="off"><button>Gönder</button></form>
     </section>
   </aside>
@@ -192,7 +194,13 @@ let myId = '';
 try { myId = sessionStorage.getItem('myId') || ''; } catch {}
 if (!myId) { myId = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('myId', myId); } catch {} }
 let shareFrom = null, sawShare = false, retryTimer = null;
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+// STUN + TURN. Farklı ağlarda (mobil veri, CGNAT, okul/iş Wi-Fi) bağlantı için TURN şart.
+// Not: openrelay ücretsiz/herkese açık bir test TURN'üdür, yoğunlukta yavaşlayabilir.
+// Kendi TURN'ünü kurarsan/alırsan sunucunun /api/config yanıtına  ice:[{urls,username,credential}]  ekle; otomatik kullanılır.
+const ICE = { iceCandidatePoolSize: 2, iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+] };
 let localStream = null, viewerPc = null; const peers = new Map(); let viewerIce = [];
 /* ---------- Bildirim ---------- */
 let audio = null, unread = 0;
@@ -231,11 +239,11 @@ function leave() {
   cur = null; player = null; mountNo++; $('holder').innerHTML = ''; shareFrom = null; hideShare();
   $('player').classList.remove('full');
   $('msgs').innerHTML = ''; $('friends').innerHTML = ''; $('empty').classList.remove('hide');
-  closeModal(); room = '';
+  closeModal(); typers.forEach(clearTimeout); typers.clear(); showTyping(); room = '';
   $('room').classList.add('hide'); $('lobby').classList.remove('hide');
 }
 $('leaveBtn').onclick = leave;
-fetch('/api/config').then(r => r.json()).then(c => hasSearch = c.search).catch(() => {});
+fetch('/api/config').then(r => r.json()).then(c => { hasSearch = c.search; if (Array.isArray(c.ice) && c.ice.length) ICE.iceServers = c.ice; }).catch(() => {});
 
 /* ---------- Sekmeler ---------- */
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
@@ -287,6 +295,7 @@ function setUsers(list) {
   });
 }
 function addMsg(m, quietly) {
+  stopTyping(m.name);
   const d = document.createElement('div'); d.className = 'm' + (m.name === name ? ' me' : '');
   const b = document.createElement('b'); b.textContent = m.name + ': ';
   const body = document.createElement('div'); body.append(b, document.createTextNode(m.text));
@@ -297,6 +306,25 @@ function addMsg(m, quietly) {
   if (tab !== 'chat' || document.hidden || !document.hasFocus() || $('player').classList.contains('full') || localStream) notify(m.name, m.text);
 }
 function sys(t) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = t; $('msgs').append(d); $('msgs').scrollTop = 1e9; }
+/* ---------- "yazıyor…" göstergesi (signal kanalı üzerinden, herkese) ---------- */
+const typers = new Map();
+function showTyping() {
+  const names = [...typers.keys()];
+  $('typing').textContent = names.length ? names.join(', ') + ' yazıyor…' : '';
+  $('typing').classList.toggle('hide', !names.length);
+  if (names.length && tab === 'chat') $('msgs').scrollTop = 1e9;
+}
+function someoneTyping(n) {
+  if (!n || n === name) return;
+  clearTimeout(typers.get(n)); typers.set(n, setTimeout(() => { typers.delete(n); showTyping(); }, 3500)); showTyping();
+}
+function stopTyping(n) { if (typers.has(n)) { clearTimeout(typers.get(n)); typers.delete(n); showTyping(); } }
+let lastTypeSent = 0;
+$('chatIn').addEventListener('input', () => {
+  if (!room || !$('chatIn').value) return;
+  const t = Date.now(); if (t - lastTypeSent < 2000) return; lastTypeSent = t;
+  post({ kind: 'signal', from: myId, to: '*', data: { type: 'typing', name } });
+});
 $('chatform').onsubmit = e => { e.preventDefault(); const t = $('chatIn').value.trim(); if (t) post({ kind: 'chat', text: t }); $('chatIn').value = ''; };
 
 /* ---------- Link çözümleme ---------- */
@@ -573,7 +601,7 @@ function hifi(d) {
 async function smooth(pc) {
   for (const sn of pc.getSenders()) {
     if (sn.track?.kind !== 'video') continue;
-    const p = sn.getParameters(); if (!p.encodings?.length) continue;
+    const p = sn.getParameters(); if (!p.encodings?.length) p.encodings = [{}];
     p.encodings[0].maxBitrate = 2500000; p.encodings[0].maxFramerate = 30;
     p.degradationPreference = 'maintain-framerate';
     await sn.setParameters(p).catch(() => {});
@@ -583,8 +611,17 @@ const addIce = (pc, c) => { if (pc.remoteDescription) pc.addIceCandidate(c).catc
 const flushIce = pc => { (pc._q || []).forEach(c => pc.addIceCandidate(c).catch(() => {})); pc._q = []; };
 
 async function onSignal(m) {
-  if (m.to !== myId) return;
   const d = m.data || {};
+  if (d.type === 'typing') return someoneTyping(d.name);
+  if (m.to !== myId) return;
+  try { await handleSignal(m, d); }
+  catch (err) {
+    console.warn('sinyal hatası', err);
+    // izleyici tarafında hata olursa yayını baştan iste
+    if (!localStream && shareFrom && d.type !== 'ice') { dropViewer(); clearTimeout(retryTimer); retryTimer = setTimeout(() => shareFrom && sig(shareFrom, { type: 'want' }), 1500); }
+  }
+}
+async function handleSignal(m, d) {
   if (d.type === 'ask' && localStream) {
     const t = { pause: 'durdurmanı', play: 'devam ettirmeni', back: 'biraz geri almanı' }[d.a];
     if (t) { const msg = 'Karşı taraf ' + t + ' istiyor.'; sys(msg); notify(msg, ''); }
@@ -593,6 +630,8 @@ async function onSignal(m) {
     const pc = new RTCPeerConnection(ICE); peers.set(m.from, pc);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     pc.onicecandidate = e => e.candidate && sig(m.from, { type: 'ice', c: e.candidate });
+    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) { pc.close(); if (peers.get(m.from) === pc) peers.delete(m.from); } };
+    await smooth(pc);   // bit hızı/akıcılık ayarını ilk tekliften önce uygula
     await pc.setLocalDescription(hifi(await pc.createOffer()));
     sig(m.from, { type: 'offer', sdp: pc.localDescription });
 
