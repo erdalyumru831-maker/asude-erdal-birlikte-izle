@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Birlikte İzle</title>
-<meta name="theme-color" content="#1a1c1d">
+<meta name="theme-color" content="#3b1530">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c5cff'/%3E%3Cpath d='M10 8v8l6-4z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff6aa8'/%3E%3Cpath d='M10 8v8l6-4z' fill='white'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#1a1c1d;--panel:#222527;--tile:#2a2d30;--line:#33373b;--text:#eceef0;--mute:#8f959b;--acc:#2bb5ff;--acc2:#7c5cff}
+:root{--bg:#3b1530;--panel:#4d1d3f;--tile:#5e284d;--line:#7a3a63;--text:#fff1f7;--mute:#e0a8c6;--acc:#ff7eb6;--acc2:#ffb3d5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100dvh;overflow:hidden}
 button,input{font:inherit;color:inherit}
-input{font-size:16px;background:#15171a;border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none;width:100%}
+input{font-size:16px;background:#2e0f24;border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none;width:100%}
 input:focus{border-color:var(--acc)}
-button{background:var(--acc);color:#04202e;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700;white-space:nowrap}
+button{background:var(--acc);color:#3b0a26;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700;white-space:nowrap}
 button.sec{background:var(--tile);color:var(--text)}
 .hide{display:none!important}
 /* lobi */
@@ -22,11 +22,11 @@ button.sec{background:var(--tile);color:var(--text)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;width:100%;max-width:380px;display:grid;gap:12px}
 .card h1{margin:0 0 4px;font-size:26px}
 .card p{margin:0 0 6px;color:var(--mute)}
-#lobby{position:relative;background:radial-gradient(120% 80% at 50% 0%,#2a2350 0%,var(--bg) 60%)}
+#lobby{position:relative;background:radial-gradient(120% 80% at 50% 0%,#a53a7c 0%,var(--bg) 65%)}
 .mid{text-align:center}
 .mid h1{margin:14px 0 4px;font-size:30px;letter-spacing:.3px}
 .mid p{margin:0;color:var(--mute)}
-.logo{width:84px;height:84px;margin:0 auto;border-radius:26px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#7c5cff,#2bb5ff);box-shadow:0 14px 40px #7c5cff55,inset 0 1px 0 #fff5}
+.logo{width:84px;height:84px;margin:0 auto;border-radius:26px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#ff5fa2,#ffb3d5);box-shadow:0 14px 40px #ff5fa255,inset 0 1px 0 #fff5}
 .pets{display:flex;justify-content:center;gap:10px;margin-top:22px}
 .pet{width:min(36vw,130px);height:auto;animation:bob 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 14px #0006)}
 .pet:nth-child(2){animation-delay:-1.6s}
@@ -34,7 +34,7 @@ button.sec{background:var(--tile);color:var(--text)}
 .who{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;background:#ffffff12;border:1px solid #ffffff1f;color:var(--text);backdrop-filter:blur(12px);padding:12px 22px 12px 12px;border-radius:99px;font-size:18px}
 .who.l{left:18px}.who.r{right:18px}
 .who:active{transform:scale(.96)}
-.wa{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(145deg,#2bb5ff,#7c5cff)}
+.wa{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(145deg,#ff7eb6,#d6409f)}
 .who.r .wa{background:linear-gradient(145deg,#ff6a9a,#ff9a5a)}
 .tile .ic{box-shadow:0 10px 22px #0007,inset 0 1px 0 #ffffff55}
 .tile .ic svg{width:34px;height:34px;filter:drop-shadow(0 2px 3px #0004)}
