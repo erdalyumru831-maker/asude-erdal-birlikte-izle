@@ -139,7 +139,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/config') {
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ search: !!YT_KEY }));
+    const cfg = { search: !!YT_KEY };
+    if (process.env.TURN_URL) cfg.ice = [{ urls: ['stun:stun.l.google.com:19302'] }, { urls: process.env.TURN_URL.split(','), username: process.env.TURN_USER || '', credential: process.env.TURN_PASS || '' }];
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(cfg));
     return;
   }
 
