@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Birlikte İzle</title>
+<meta name="theme-color" content="#1a1c1d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c5cff'/%3E%3Cpath d='M10 8v8l6-4z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#1a1c1d;--panel:#222527;--tile:#2a2d30;--line:#33373b;--text:#eceef0;--mute:#8f959b;--acc:#2bb5ff;--acc2:#7c5cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100dvh;overflow:hidden}
+button,input{font:inherit;color:inherit}
+input{font-size:16px;background:#15171a;border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none;width:100%}
+input:focus{border-color:var(--acc)}
+button{background:var(--acc);color:#04202e;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700;white-space:nowrap}
+button.sec{background:var(--tile);color:var(--text)}
+.hide{display:none!important}
+/* lobi */
+#lobby{display:flex;align-items:center;justify-content:center;height:100%;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;width:100%;max-width:380px;display:grid;gap:12px}
+.card h1{margin:0 0 4px;font-size:26px}
+.card p{margin:0 0 6px;color:var(--mute)}
+#lobby{position:relative;background:radial-gradient(120% 80% at 50% 0%,#2a2350 0%,var(--bg) 60%)}
+.mid{text-align:center}
+.mid h1{margin:14px 0 4px;font-size:30px;letter-spacing:.3px}
+.mid p{margin:0;color:var(--mute)}
+.logo{width:84px;height:84px;margin:0 auto;border-radius:26px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#7c5cff,#2bb5ff);box-shadow:0 14px 40px #7c5cff55,inset 0 1px 0 #fff5}
+.pets{display:flex;justify-content:center;gap:10px;margin-top:22px}
+.pet{width:min(36vw,130px);height:auto;animation:bob 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 14px #0006)}
+.pet:nth-child(2){animation-delay:-1.6s}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+.who{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;background:#ffffff12;border:1px solid #ffffff1f;color:var(--text);backdrop-filter:blur(12px);padding:12px 22px 12px 12px;border-radius:99px;font-size:18px}
+.who.l{left:18px}.who.r{right:18px}
+.who:active{transform:scale(.96)}
+.wa{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(145deg,#2bb5ff,#7c5cff)}
+.who.r .wa{background:linear-gradient(145deg,#ff6a9a,#ff9a5a)}
+.tile .ic{box-shadow:0 10px 22px #0007,inset 0 1px 0 #ffffff55}
+.tile .ic svg{width:34px;height:34px;filter:drop-shadow(0 2px 3px #0004)}
+/* oda */
+#room{display:grid;grid-template-columns:1fr;grid-template-rows:auto auto 1fr;height:100%}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+header .grow{flex:1}
+.pill{font-size:13px;color:var(--mute);background:var(--tile);padding:7px 12px;border-radius:99px;cursor:pointer}
+#stage{position:relative;background:#000;height:min(56.25vw,38dvh);border-radius:22px;margin:0 6px;overflow:hidden}
+#player{min-width:0}
+#shield{position:absolute;inset:0;cursor:pointer}
+#tap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
+#bar,#askbar{display:flex;gap:6px;align-items:center;padding:8px 10px 0}
+#bar button,#askbar button{padding:8px 10px;font-size:13px}
+#askbar button{flex:1}
+#seek{flex:1;min-width:0;padding:0;border:0;background:none;accent-color:var(--acc)}
+#clock{font-size:11px;color:var(--mute);white-space:nowrap}
+#player.full{position:fixed;inset:0;z-index:8;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#player.full #stage{flex:1;height:auto;margin:0;border-radius:0}
+#holder,#holder video,#holder iframe,#holder #yt{width:100%;height:100%;border:0}
+#shareVid{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mute);padding:20px}
+aside{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:6px;padding:12px 12px 4px}
+.tabs button{background:transparent;color:var(--mute);padding:8px 14px}
+.tabs button.on{background:var(--tile);color:var(--text)}
+#badge{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:4px}
+section.pane{flex:1;overflow-y:auto;padding:4px 16px 24px;min-height:0}
+h3{margin:18px 0 10px;font-size:17px;color:var(--mute);font-weight:600}
+#friends{display:flex;gap:16px;flex-wrap:wrap}
+.fr{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mute);max-width:64px}
+.av{position:relative;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#fff}
+.av::after{content:"";position:absolute;left:0;bottom:2px;width:14px;height:14px;border-radius:50%;background:#3ddc84;border:2px solid var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;color:var(--mute);font-size:12px;padding:0;font-weight:500}
+.tile .ic{width:100%;aspect-ratio:1;border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:34px}
+#msgs{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.m b{color:var(--acc2)}.m.me b{color:var(--acc)}.sys{color:var(--mute);font-size:12px;text-align:center}
+.m{display:flex;gap:8px;align-items:flex-start}.m>div{min-width:0;overflow-wrap:anywhere;padding-top:4px}
+.pp{flex:none;border-radius:50%;background:#ffffff14;padding:2px}
+.m .pp{width:32px;height:32px}.av .pp{width:56px;height:56px}.wa .pp{width:44px;height:44px}
+#tab-chat{display:flex;flex-direction:column;padding-bottom:0}
+#tab-chat #msgs{flex:1;overflow-y:auto}
+#chatform{display:flex;gap:8px;padding:10px 0 max(10px,env(safe-area-inset-bottom))}
+/* pencere */
+#modal{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+#modal .box{background:var(--panel);border-radius:22px 22px 0 0;width:100%;max-width:640px;max-height:88dvh;overflow:auto;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
+#modal h2{margin:0;font-size:19px}#modal p{margin:0;color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px}
+.res{display:flex;gap:12px;padding:8px;border-radius:12px;cursor:pointer}.res:hover{background:var(--tile)}
+.res img{width:130px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}.res small{color:var(--mute)}
+#typing{color:var(--mute);font-size:13px;font-style:italic;padding:2px 2px 0}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#33373b;padding:10px 16px;border-radius:12px;z-index:10;max-width:90vw;text-align:center}
+@media(min-width:801px){
+ #room{grid-template-columns:1fr 380px;grid-template-rows:auto 1fr}
+ header{grid-column:1/-1}
+ #player{display:flex;flex-direction:column;padding-bottom:12px}
+ #stage{flex:1;height:auto;margin:0 0 0 12px}
+ aside{grid-row:2;grid-column:2}
+ #modal{align-items:center}#modal .box{border-radius:22px}
+}
+</style>
+</head>
+<body>
+
+<div id="lobby">
+  <div class="mid">
+    <div class="logo"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z" fill="#fff"/></svg></div>
+    <h1>Birlikte İzle</h1>
+    <p>İsmine dokun, direkt gir</p>
+    <div class="pets">
+      <svg class="pet" viewBox="0 0 120 120" aria-label="ahtapot">
+        <g fill="none" stroke="#ff8fb1" stroke-width="9" stroke-linecap="round"><path d="M34 78c-6 10-2 18-10 22"/><path d="M47 84c-2 10 2 16-2 24"/><path d="M60 86v22"/><path d="M73 84c2 10-2 16 2 24"/><path d="M86 78c6 10 2 18 10 22"/></g>
+        <circle cx="60" cy="52" r="34" fill="#ff8fb1"/>
+        <g fill="#ffc2d6"><circle cx="50" cy="31" r="3.5"/><circle cx="62" cy="27" r="3"/><circle cx="73" cy="33" r="3.5"/></g>
+        <circle cx="48" cy="54" r="8" fill="#fff"/><circle cx="72" cy="54" r="8" fill="#fff"/>
+        <circle cx="49" cy="55" r="4.6" fill="#2b2140"/><circle cx="71" cy="55" r="4.6" fill="#2b2140"/>
+        <circle cx="50.6" cy="53.2" r="1.7" fill="#fff"/><circle cx="72.6" cy="53.2" r="1.7" fill="#fff"/>
+        <ellipse cx="37" cy="67" rx="6" ry="4" fill="#ff5d8f" opacity=".45"/><ellipse cx="83" cy="67" rx="6" ry="4" fill="#ff5d8f" opacity=".45"/>
+        <path d="M54 67q6 6 12 0" fill="none" stroke="#2b2140" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <svg class="pet" viewBox="0 0 120 120" aria-label="maymun">
+        <circle cx="24" cy="60" r="13" fill="#a9744f"/><circle cx="96" cy="60" r="13" fill="#a9744f"/>
+        <circle cx="24" cy="60" r="7" fill="#f3c9a5"/><circle cx="96" cy="60" r="7" fill="#f3c9a5"/>
+        <circle cx="60" cy="62" r="35" fill="#a9744f"/>
+        <path d="M50 29q10-10 20 0" fill="none" stroke="#a9744f" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="48" cy="58" r="13" fill="#f3c9a5"/><circle cx="72" cy="58" r="13" fill="#f3c9a5"/>
+        <ellipse cx="60" cy="76" rx="22" ry="17" fill="#f3c9a5"/>
+        <circle cx="48" cy="58" r="5" fill="#2b1d14"/><circle cx="72" cy="58" r="5" fill="#2b1d14"/>
+        <circle cx="49.6" cy="56.2" r="1.8" fill="#fff"/><circle cx="73.6" cy="56.2" r="1.8" fill="#fff"/>
+        <ellipse cx="56" cy="72" rx="1.8" ry="2.4" fill="#8a5a3a"/><ellipse cx="64" cy="72" rx="1.8" ry="2.4" fill="#8a5a3a"/>
+        <path d="M50 80q10 9 20 0" fill="none" stroke="#5a3822" stroke-width="2.5" stroke-linecap="round"/>
+        <ellipse cx="38" cy="74" rx="5.5" ry="3.8" fill="#ff9aa8" opacity=".5"/><ellipse cx="82" cy="74" rx="5.5" ry="3.8" fill="#ff9aa8" opacity=".5"/>
+      </svg>
+    </div>
+  </div>
+  <button class="who l" data-n="Erdal"><span class="wa">E</span>Erdal</button>
+  <button class="who r" data-n="Asude"><span class="wa">A</span>Asude</button>
+</div>
+
+<div id="room" class="hide">
+  <header>
+    <span class="pill" id="roomPill" title="Oda linkini kopyala"></span>
+    <span class="grow"></span>
+    <button class="sec" id="leaveBtn">Çık</button>
+  </header>
+  <div id="player">
+  <div id="stage">
+    <div id="empty">Henüz video yok.<br>Aşağıdan bir kaynak seç.</div>
+    <div id="holder"></div>
+    <div id="shield" class="hide"></div>
+    <video id="shareVid" class="hide" autoplay playsinline controls></video>
+    <button id="tap" class="hide">▶ Dokun ve izle</button>
+  </div>
+  <div id="bar" class="hide">
+    <button id="ppBtn" aria-label="Oynat veya durdur">▶</button>
+    <button class="sec" id="backBtn">-10</button>
+    <input type="range" id="seek" min="0" max="0" step="1" value="0" aria-label="Sar">
+    <span id="clock"></span>
+    <button class="sec" id="fwdBtn">+10</button>
+    <button class="sec" id="fullBtn" aria-label="Tam ekran">⛶</button>
+    <button class="sec" id="closeBtn" aria-label="Videoyu kapat">✕</button>
+  </div>
+  <div id="askbar" class="hide">
+    <button class="sec" data-ask="pause">⏸ Durdur de</button>
+    <button class="sec" data-ask="play">▶ Devam de</button>
+    <button class="sec" data-ask="back">⏪ Geri al de</button>
+    <button class="sec" id="fullBtn2" aria-label="Tam ekran">⛶</button>
+  </div>
+  </div>
+  <aside>
+    <nav class="tabs"><button class="on" data-tab="home">Keşfet</button><button data-tab="chat">Sohbet<i id="badge" class="hide"></i></button></nav>
+    <section class="pane" id="tab-home">
+      <h3>Friends</h3><div id="friends"></div>
+      <h3>Services</h3><div id="services" class="grid"></div>
+    </section>
+    <section class="pane hide" id="tab-chat">
+      <div id="msgs"></div>
+      <div id="typing" class="hide"></div>
+      <form id="chatform"><input id="chatIn" placeholder="Mesaj yaz…" maxlength="500" autocomplete="off"><button>Gönder</button></form>
+    </section>
+  </aside>
+</div>
+
+<div id="modal" class="hide"><div class="box" id="modalBox"></div></div>
+<div id="toast" class="hide"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let name = '', room = '', es = null;
+let offset = 0, cur = null, player = null, hasSearch = false, tab = 'home', mountNo = 0, lastFix = 0, wantSince = 0;
+function toast(t, ms = 3500) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), ms); }
+const post = body => fetch('/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, name, ...body }) }).catch(() => toast('Sunucuya ulaşılamadı.'));
+
+// sekme başına kalıcı kimlik: sayfa yenilenince yeni kişi sayılma
+let myId = '';
+try { myId = sessionStorage.getItem('myId') || ''; } catch {}
+if (!myId) { myId = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('myId', myId); } catch {} }
+let shareFrom = null, sawShare = false, retryTimer = null;
+// STUN + TURN. Farklı ağlarda (mobil veri, CGNAT, okul/iş Wi-Fi) bağlantı için TURN şart.
+// Not: openrelay ücretsiz/herkese açık bir test TURN'üdür, yoğunlukta yavaşlayabilir.
+// Kendi TURN'ünü kurarsan/alırsan sunucunun /api/config yanıtına  ice:[{urls,username,credential}]  ekle; otomatik kullanılır.
+const ICE = { iceCandidatePoolSize: 2, iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+] };
+let localStream = null, viewerPc = null; const peers = new Map(); let viewerIce = [];
+/* ---------- Bildirim ---------- */
+let audio = null, unread = 0;
+function initNotify() {   // ilk dokunuşta izin iste ve sesi aç
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+}
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = 880; g.gain.setValueAtTime(0.15, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.35);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.35);
+}
+function notify(title, body) {
+  toast(title + (body ? ': ' + body : ''), 6000); beep(); navigator.vibrate?.(200);
+  // başka sekmede/uygulamada film açıkken görünsün
+  if (document.hidden || !document.hasFocus()) {
+    document.title = '(' + (++unread) + ') Yeni mesaj';
+    try { if (window.Notification && Notification.permission === 'granted') { const n = new Notification(title, { body, tag: 'sohbet', renotify: true }); n.onclick = () => { window.focus(); n.close(); }; } } catch {}
+  }
+}
+window.addEventListener('focus', () => { unread = 0; document.title = 'Birlikte İzle'; });
+
+/* ---------- Lobi ---------- */
+document.querySelectorAll('.who').forEach(b => b.onclick = () => {
+  initNotify();
+  name = b.dataset.n; room = 'erdal-asude';   // tek ortak oda
+  $('lobby').classList.add('hide'); $('room').classList.remove('hide');
+  $('roomPill').textContent = 'Erdal & Asude';
+  connect();
+});
+function leave() {
+  stopShare();
+  if (viewerPc) { viewerPc.close(); viewerPc = null; }
+  if (es) { es.close(); es = null; }
+  cur = null; player = null; mountNo++; $('holder').innerHTML = ''; shareFrom = null; hideShare();
+  $('player').classList.remove('full');
+  $('msgs').innerHTML = ''; $('friends').innerHTML = ''; $('empty').classList.remove('hide');
+  closeModal(); typers.forEach(clearTimeout); typers.clear(); showTyping(); room = '';
+  $('room').classList.add('hide'); $('lobby').classList.remove('hide');
+}
+$('leaveBtn').onclick = leave;
+fetch('/api/config').then(r => r.json()).then(c => { hasSearch = c.search; if (Array.isArray(c.ice) && c.ice.length) ICE.iceServers = c.ice; }).catch(() => {});
+
+/* ---------- Sekmeler ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('tab-home').classList.toggle('hide', tab !== 'home'); $('tab-chat').classList.toggle('hide', tab !== 'chat');
+  if (tab === 'chat') { $('badge').classList.add('hide'); $('msgs').scrollTop = 1e9; }
+});
+
+/* ---------- Bağlantı ---------- */
+function connect() {
+  try { es = new EventSource('/events?room=' + encodeURIComponent(room) + '&name=' + encodeURIComponent(name) + '&id=' + myId); }
+  catch { toast('Sunucuya bağlanılamadı. Siteyi sunucu çalışırken (localhost ya da yayın linki) aç; önizlemede oda çalışmaz.', 8000); return; }
+  es.addEventListener('init', e => {
+    $('toast').classList.add('hide');
+    const d = JSON.parse(e.data); offset = d.now - Date.now();
+    $('msgs').innerHTML = ''; d.messages.forEach(m => addMsg(m, true));
+    setUsers(d.users); applyState(d.state);
+    if (localStream) post({ kind: 'share', on: true, id: myId });   // koptuysa yayını yeniden duyur
+    else if (d.share) onShare({ on: true, ...d.share });
+    else if (viewerPc) { const old = viewerPc; setTimeout(() => { if (viewerPc === old && !sawShare) onShare({ on: false }); }, 8000); }
+    sawShare = !!d.share;
+  });
+  es.onerror = () => toast('Bağlantı koptu, yeniden bağlanıyor…', 4000);
+  es.addEventListener('share', e => onShare(JSON.parse(e.data)));
+  es.addEventListener('signal', e => onSignal(JSON.parse(e.data)));
+  es.addEventListener('state', e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); applyState(d.state, d.by, d.kind); });
+  es.addEventListener('chat', e => addMsg(JSON.parse(e.data)));
+  es.addEventListener('users', e => setUsers(JSON.parse(e.data)));
+}
+const COLORS = ['#29b6f6', '#ab47bc', '#ef6c00', '#26a69a', '#ec407a', '#7e57c2'];
+// profil resimleri: girişteki çizimler
+const PETS = { Erdal: 'ahtapot', Asude: 'maymun' };
+function petOf(n) {
+  const src = PETS[n] && document.querySelector('.pet[aria-label="' + PETS[n] + '"]');
+  if (!src) return null;
+  const s = src.cloneNode(true); s.setAttribute('class', 'pp'); return s;
+}
+document.querySelectorAll('.who').forEach(b => { const w = b.querySelector('.wa'), p = petOf(b.dataset.n); if (p) { w.textContent = ''; w.style.background = 'none'; w.append(p); } });
+function setUsers(list) {
+  $('friends').innerHTML = '';
+  list.forEach(n => {
+    const f = document.createElement('div'); f.className = 'fr';
+    const a = document.createElement('div'); a.className = 'av'; a.textContent = (n[0] || '?').toUpperCase();
+    let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 997; a.style.background = COLORS[h % COLORS.length];
+    const pet = petOf(n); if (pet) { a.textContent = ''; a.style.background = 'none'; a.append(pet); }
+    const l = document.createElement('span'); l.textContent = n === name ? n + ' (sen)' : n;
+    f.append(a, l); $('friends').append(f);
+  });
+}
+function addMsg(m, quietly) {
+  stopTyping(m.name);
+  const d = document.createElement('div'); d.className = 'm' + (m.name === name ? ' me' : '');
+  const b = document.createElement('b'); b.textContent = m.name + ': ';
+  const body = document.createElement('div'); body.append(b, document.createTextNode(m.text));
+  const pet = petOf(m.name); if (pet) d.append(pet);
+  d.append(body); $('msgs').append(d); $('msgs').scrollTop = 1e9;
+  if (quietly || m.name === name) return;
+  if (tab !== 'chat') $('badge').classList.remove('hide');
+  if (tab !== 'chat' || document.hidden || !document.hasFocus() || $('player').classList.contains('full') || localStream) notify(m.name, m.text);
+}
+function sys(t) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = t; $('msgs').append(d); $('msgs').scrollTop = 1e9; }
+/* ---------- "yazıyor…" göstergesi (signal kanalı üzerinden, herkese) ---------- */
+const typers = new Map();
+function showTyping() {
+  const names = [...typers.keys()];
+  $('typing').textContent = names.length ? names.join(', ') + ' yazıyor…' : '';
+  $('typing').classList.toggle('hide', !names.length);
+  if (names.length && tab === 'chat') $('msgs').scrollTop = 1e9;
+}
+function someoneTyping(n) {
+  if (!n || n === name) return;
+  clearTimeout(typers.get(n)); typers.set(n, setTimeout(() => { typers.delete(n); showTyping(); }, 3500)); showTyping();
+}
+function stopTyping(n) { if (typers.has(n)) { clearTimeout(typers.get(n)); typers.delete(n); showTyping(); } }
+let lastTypeSent = 0;
+$('chatIn').addEventListener('input', () => {
+  if (!room || !$('chatIn').value) return;
+  const t = Date.now(); if (t - lastTypeSent < 2000) return; lastTypeSent = t;
+  post({ kind: 'signal', from: myId, to: '*', data: { type: 'typing', name } });
+});
+$('chatform').onsubmit = e => { e.preventDefault(); const t = $('chatIn').value.trim(); if (t) post({ kind: 'chat', text: t }); $('chatIn').value = ''; };
+
+/* ---------- Link çözümleme ---------- */
+function parseLink(s) {
+  s = s.trim();
+  let m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
+  if (m) return { type: 'youtube', src: m[1] };
+  if (/^[\w-]{11}$/.test(s)) return { type: 'youtube', src: s };
+  if (/^https?:\/\/\S+$/i.test(s)) {
+    if (/drive\.google\.com/.test(s)) {
+      const id = (s.match(/\/file\/d\/([\w-]+)/) || s.match(/[?&]id=([\w-]+)/) || [])[1];
+      if (!id) return { error: 'Drive linkinden dosya bulunamadı. "Paylaş → Bağlantıya sahip olan herkes" linkini kullan.' };
+      return { type: 'file', src: 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t' };
+    }
+    if (/docs\.google\.com/.test(s)) return { error: 'Bu bir Drive video linki değil.' };
+    return { type: 'file', src: s };
+  }
+  return { error: 'Geçerli bir link değil.' };
+}
+function canPlay(src) {
+  return new Promise(res => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+    const done = ok => { clearTimeout(t); v.onloadedmetadata = v.onerror = null; v.removeAttribute('src'); v.load(); res(ok); };
+    const t = setTimeout(() => done(false), 15000);
+    v.onloadedmetadata = () => done(true); v.onerror = () => done(false);
+    v.src = src; v.load();
+  });
+}
+async function loadFrom(text) {
+  const r = parseLink(text);
+  if (r.error) { toast(r.error, 5000); return false; }
+  if (r.type === 'file') {
+    toast('Link kontrol ediliyor…', 16000);
+    if (!await canPlay(r.src)) { toast('Bu link açılamıyor. Sayfa linki değil, doğrudan video dosyası (.mp4) gerekir. Drive videosu herkese açık olmalı; Google yine de engelleyebilir.', 8000); return false; }
+    $('toast').classList.add('hide');
+  }
+  post({ kind: 'load', type: r.type, src: r.src }); return true;
+}
+
+/* ---------- Servisler ---------- */
+const svg = p => '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+const SERVICES = [
+  { id: 'youtube', label: 'YouTube', bg: 'linear-gradient(145deg,#ff6b7a,#c2185b)', ic: svg('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/>') },
+  { id: 'drive', label: 'Google Drive', bg: 'linear-gradient(145deg,#4facfe,#3b5bdb)', ic: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>') },
+  { id: 'google', label: 'Google', bg: 'linear-gradient(145deg,#a18cd1,#5b3fd1)', ic: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>') },
+  { id: 'link', label: 'Video linki', bg: 'linear-gradient(145deg,#43e97b,#0a9396)', ic: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>') },
+  { id: 'screen', label: 'Ekran paylaş', bg: 'linear-gradient(145deg,#f7b733,#e5542e)', ic: svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>') },
+];
+SERVICES.forEach(s => {
+  const b = document.createElement('button'); b.className = 'tile'; b.type = 'button'; b.id = 'tile-' + s.id;
+  b.innerHTML = '<div class="ic"></div><span></span>';
+  b.querySelector('.ic').style.background = s.bg; b.querySelector('.ic').innerHTML = s.ic; b.querySelector('span').textContent = s.label;
+  b.onclick = () => s.id === 'screen' ? toggleShare() : openSource(s.id); $('services').append(b);
+});
+
+function openSource(kind) {
+  const box = $('modalBox'); box.innerHTML = '';
+  const mk = (tag, props = {}, parent = box) => { const e = Object.assign(document.createElement(tag), props); parent.append(e); return e; };
+  const cfg = {
+    youtube: { t: 'YouTube', hint: 'Video linkini yapıştır ya da ara.', search: 'YouTube\'da ara…' },
+    drive: { t: 'Google Drive', hint: 'Videoyu Drive\'da "Bağlantıya sahip olan herkes" olarak paylaş, linki yapıştır. Büyük dosyalar bazen açılmayabilir.', open: ['Drive\'ı aç', 'https://drive.google.com/'] },
+    google: { t: 'Google\'da ara', hint: 'Aramayı yeni sekmede açar. Videoyu bulunca linkini buraya yapıştır.', search: 'Ne izleyelim?' },
+    link: { t: 'Video linki', hint: 'YouTube veya doğrudan video dosyası (.mp4, .webm) linki.' },
+  }[kind];
+  mk('h2', { textContent: cfg.t }); mk('p', { textContent: cfg.hint });
+  const pasteRow = mk('form', { className: 'row' });
+  const pin = mk('input', { placeholder: 'Linki yapıştır…' }, pasteRow); mk('button', { textContent: 'Aç' }, pasteRow);
+  pasteRow.onsubmit = e => { e.preventDefault(); const v = pin.value.trim(); if (v) { closeModal(); loadFrom(v); } };
+  const results = mk('div');
+  if (cfg.search) {
+    const sRow = mk('form', { className: 'row' });
+    const qin = mk('input', { placeholder: cfg.search }, sRow); mk('button', { textContent: 'Ara', className: 'sec' }, sRow);
+    sRow.onsubmit = async e => {
+      e.preventDefault(); const q = qin.value.trim(); if (!q) return;
+      if (kind === 'google') { window.open('https://www.google.com/search?q=' + encodeURIComponent(q + ' video'), '_blank'); return; }
+      if (!hasSearch) { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '_blank'); toast('Videoyu bulunca linkini kopyalayıp buraya yapıştır.', 5000); return; }
+      results.textContent = 'Aranıyor…';
+      try {
+        const items = await (await fetch('/api/search?q=' + encodeURIComponent(q))).json(); results.innerHTML = '';
+        items.forEach(i => {
+          const d = mk('div', { className: 'res' }, results); d.innerHTML = '<img><div><div class="t"></div><small></small></div>';
+          d.querySelector('img').src = i.thumb; d.querySelector('.t').textContent = i.title; d.querySelector('small').textContent = i.channel;
+          d.onclick = () => { post({ kind: 'load', type: 'youtube', src: i.id }); closeModal(); };
+        });
+        if (!items.length) results.textContent = 'Sonuç yok.';
+      } catch { results.textContent = 'Arama başarısız.'; }
+    };
+  }
+  if (cfg.open) mk('button', { type: 'button', className: 'sec', textContent: cfg.open[0], onclick: () => window.open(cfg.open[1], '_blank') });
+  mk('button', { type: 'button', className: 'sec', textContent: 'Kapat', onclick: closeModal });
+  $('modal').classList.remove('hide'); pin.focus();
+}
+function closeModal() { $('modal').classList.add('hide'); }
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+
+/* ---------- Oynatıcılar ---------- */
+let ytApiReady = null;
+function loadYT() {
+  if (ytApiReady) return ytApiReady;
+  ytApiReady = new Promise(res => { window.onYouTubeIframeAPIReady = res; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); });
+  return ytApiReady;
+}
+function expected(s) { return s.pos + (s.playing ? (Date.now() + offset - s.at) / 1000 : 0); }
+
+// Komutlar yalnızca kendi düğmelerimizden gider. Oynatıcının takılması,
+// durması veya gecikmesi karşı tarafa ASLA komut göndermez.
+async function mountPlayer(s) {
+  const no = ++mountNo;
+  $('holder').innerHTML = ''; player = null; lastFix = 0; $('empty').classList.add('hide');
+  if (s.type === 'youtube') {
+    await loadYT();
+    if (no !== mountNo) return;
+    const div = document.createElement('div'); div.id = 'yt'; $('holder').append(div);
+    const yt = new YT.Player('yt', { videoId: s.src, playerVars: { playsinline: 1, rel: 0, controls: 0, disablekb: 1, fs: 0 }, events: {
+      onReady: () => {
+        if (no !== mountNo) return;
+        player = { play: () => yt.playVideo(), pause: () => yt.pauseVideo(), seek: t => yt.seekTo(t, true),
+          time: () => yt.getCurrentTime() || 0, dur: () => yt.getDuration() || 0,
+          playing: () => yt.getPlayerState() === 1, busy: () => yt.getPlayerState() === 3 };
+        sync(true);
+      },
+      onError: () => toast('Bu YouTube videosu site içinde açılamıyor. Başka bir video dene.', 6000),
+    } });
+  } else {
+    const v = document.createElement('video'); v.playsInline = true; v.preload = 'auto'; v.src = s.src; $('holder').append(v);
+    v.onloadedmetadata = () => {
+      if (no !== mountNo) return;
+      player = { play: () => v.play().catch(() => {}), pause: () => v.pause(), seek: t => { v.currentTime = t; },
+        time: () => v.currentTime, dur: () => v.duration || 0,
+        playing: () => !v.paused, busy: () => v.seeking || (!v.paused && v.readyState < 3) };
+      sync(true);
+    };
+    v.onerror = () => toast('Video açılamadı. Başka bir link dene.', 6000);
+  }
+}
+
+// yalnızca BU cihazı odanın durumuna getirir
+function sync(force) {
+  if (!player || !cur || !cur.src || localStream || shareFrom) return;
+  const dur = player.dur();
+  const t = dur ? Math.min(expected(cur), dur) : expected(cur);
+  const ended = dur && t >= dur - 1;
+  const drift = Math.abs(player.time() - t);
+  const now = Date.now();
+  if (force || (!player.busy() && !ended && drift > (cur.playing ? 2 : 1) && now - lastFix > 6000)) {
+    if (drift > 0.5) player.seek(t);
+    lastFix = now;
+  }
+  if (cur.playing && !ended && !player.playing() && !player.busy()) player.play();
+  if (!cur.playing && player.playing()) player.pause();
+}
+
+async function applyState(s, by, kind) {
+  const changed = !cur || cur.type !== s.type || cur.src !== s.src;
+  cur = s; wantSince = Date.now();
+  if (!s.src) {   // video kapatıldı
+    mountNo++; player = null; $('holder').innerHTML = ''; $('player').classList.remove('full');
+    if (!localStream && !shareFrom) $('empty').classList.remove('hide');
+    if (by) sys(by + ' videoyu kapattı.');
+    return;
+  }
+  if (by && by !== name && kind) sys(by + (kind === 'play' ? ' oynattı' : kind === 'pause' ? ' durdurdu' : ' ileri/geri sardı'));
+  if (changed) { if (by) sys(by + ' yeni bir video açtı.'); await mountPlayer(s); }
+  else sync(true);
+}
+
+/* ---------- Kontroller ---------- */
+const now_ = () => player ? player.time() : 0;
+function command(kind, pos) {
+  if (!cur || !cur.src || !player) return;
+  const dur = player.dur(); pos = Math.max(0, dur ? Math.min(pos, dur) : pos);
+  // önce kendi cihazında hemen uygula (dokunma hareketi iPhone için gerekli)
+  cur = { ...cur, pos, at: Date.now() + offset, playing: kind === 'play' ? true : kind === 'pause' ? false : cur.playing };
+  wantSince = Date.now(); sync(true);
+  post({ kind, pos });
+}
+const toggle = () => cur?.playing ? command('pause', now_()) : command('play', now_());
+$('ppBtn').onclick = toggle;
+$('shield').onclick = toggle;
+$('backBtn').onclick = () => command('seek', now_() - 10);
+$('fwdBtn').onclick = () => command('seek', now_() + 10);
+let dragging = false;
+$('seek').oninput = () => { dragging = true; };
+$('seek').onchange = () => { dragging = false; command('seek', Number($('seek').value)); };
+$('tap').onclick = () => { if (shareFrom) $('shareVid').play().catch(() => {}); else player?.play(); $('tap').classList.add('hide'); };
+$('closeBtn').onclick = () => post({ kind: 'load', type: 'youtube', src: '' });   // boş video = kapat
+$('fullBtn').onclick = $('fullBtn2').onclick = () => $('player').classList.toggle('full');
+const fmt = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sn = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + sn : m + ':' + sn; };
+
+setInterval(() => {
+  const sharing = !!(localStream || shareFrom);
+  const loaded = !!(cur && cur.src && !sharing);
+  const on = loaded && !!player;
+  $('bar').classList.toggle('hide', !loaded);
+  $('askbar').classList.toggle('hide', !shareFrom);
+  // iPhone otomatik oynatmayı engellerse kullanıcı dokunabilsin
+  const blocked = on && cur.playing && !player.playing() && !player.busy() && Date.now() - wantSince > 2500 && !(player.dur() && expected(cur) >= player.dur() - 1);
+  const yt = on && cur.type === 'youtube';
+  // YouTube'da engellenince kalkan kalkar; dokunuş doğrudan videoya gider
+  $('shield').classList.toggle('hide', !on || (yt && blocked));
+  if (!shareFrom) $('tap').classList.toggle('hide', !blocked || yt);
+  if (!on) return;
+  sync(false);
+  $('ppBtn').textContent = cur.playing ? '⏸' : '▶';
+  const dur = player.dur();
+  $('seek').max = Math.floor(dur);
+  if (!dragging) $('seek').value = Math.floor(player.time());
+  $('clock').textContent = fmt(dragging ? Number($('seek').value) : player.time()) + ' / ' + fmt(dur);
+}, 700);
+
+/* ---------- Ekran paylaşımı (WebRTC) ---------- */
+const sig = (to, data) => post({ kind: 'signal', from: myId, to, data });
+const setShareLabel = t => { const s = $('tile-screen')?.querySelector('span'); if (s) s.textContent = t; };
+
+async function toggleShare() {
+  if (localStream) return stopShare();
+  if (!navigator.mediaDevices?.getDisplayMedia) return toast('Bu cihaz ekran paylaşımını başlatamıyor. Bilgisayardan dene; telefondan izleyebilirsin.', 6000);
+  try { localStream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } }); } catch { return; }
+  localStream.getAudioTracks().forEach(t => { t.contentHint = 'music'; });
+  localStream.getVideoTracks()[0].contentHint = 'motion';   // film: netlikten önce akıcılık
+  player?.pause();
+  localStream.getVideoTracks()[0].onended = stopShare;
+  showShare(localStream, true); setShareLabel('Paylaşımı durdur');
+  post({ kind: 'share', on: true, id: myId });
+  toast('Ekranın paylaşılıyor. Ses için "sekme sesini de paylaş" kutusunu işaretle.', 7000);
+}
+function stopShare() {
+  if (!localStream) return;
+  localStream.getTracks().forEach(t => t.stop()); localStream = null;
+  peers.forEach(pc => pc.close()); peers.clear();
+  post({ kind: 'share', on: false, id: myId }); hideShare(); setShareLabel('Ekran paylaş'); sync(true);
+}
+function showShare(stream, mine) {
+  const v = $('shareVid'); v.srcObject = stream; v.muted = mine;
+  v.classList.remove('hide'); $('holder').classList.add('hide'); $('empty').classList.add('hide');
+  v.play().catch(() => $('tap').classList.remove('hide'));
+  if (!mine) player?.pause();
+  $('shield').classList.add('hide');
+}
+function hideShare() {
+  $('tap').classList.add('hide');
+  const v = $('shareVid'); v.srcObject = null; v.classList.add('hide'); $('holder').classList.remove('hide');
+  if (!cur || !cur.src) $('empty').classList.remove('hide');
+}
+function dropViewer() { clearTimeout(retryTimer); if (viewerPc) { viewerPc.close(); viewerPc = null; } }
+function onShare(s) {
+  sawShare = !!s.on;
+  if (!s.on) { shareFrom = null; dropViewer(); if (!localStream) { hideShare(); sync(true); } return; }
+  if (s.id === myId) return;
+  // yayın zaten akıyorsa baştan kurma
+  if (shareFrom === s.id && viewerPc && !['failed', 'closed', 'disconnected'].includes(viewerPc.connectionState)) return;
+  if (shareFrom !== s.id) sys(s.name + ' ekranını paylaşıyor.');
+  shareFrom = s.id; dropViewer(); viewerIce = [];
+  sig(s.id, { type: 'want' });
+}
+document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => { if (shareFrom) { sig(shareFrom, { type: 'ask', a: b.dataset.ask }); toast('İstek gönderildi.', 2000); } });
+// bağlantı bozulursa yayını yeniden iste
+function watch(pc, from) {
+  pc.onconnectionstatechange = () => {
+    if (pc !== viewerPc) return;
+    clearTimeout(retryTimer);
+    const retry = () => { if (pc === viewerPc && shareFrom === from && pc.connectionState !== 'connected') { sig(from, { type: 'want' }); retryTimer = setTimeout(retry, 8000); } };
+    if (pc.connectionState === 'failed') retry();
+    else if (pc.connectionState === 'disconnected') retryTimer = setTimeout(retry, 5000);
+  };
+}
+// film sesi: stereo ve yüksek bit hızı (varsayılan konuşma ayarıdır)
+function hifi(d) {
+  let sdp = d.sdp;
+  for (const [, pt] of d.sdp.matchAll(/a=rtpmap:(\d+) opus\/48000/gi))
+    sdp = sdp.replace(new RegExp('a=fmtp:' + pt + ' [^\r\n]*'), l => l + ';stereo=1;sprop-stereo=1;maxaveragebitrate=192000');
+  return { type: d.type, sdp };
+}
+async function smooth(pc) {
+  for (const sn of pc.getSenders()) {
+    if (sn.track?.kind !== 'video') continue;
+    const p = sn.getParameters(); if (!p.encodings?.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = 2500000; p.encodings[0].maxFramerate = 30;
+    p.degradationPreference = 'maintain-framerate';
+    await sn.setParameters(p).catch(() => {});
+  }
+}
+const addIce = (pc, c) => { if (pc.remoteDescription) pc.addIceCandidate(c).catch(() => {}); else (pc._q || (pc._q = [])).push(c); };
+const flushIce = pc => { (pc._q || []).forEach(c => pc.addIceCandidate(c).catch(() => {})); pc._q = []; };
+
+async function onSignal(m) {
+  const d = m.data || {};
+  if (d.type === 'typing') return someoneTyping(d.name);
+  if (m.to !== myId) return;
+  try { await handleSignal(m, d); }
+  catch (err) {
+    console.warn('sinyal hatası', err);
+    // izleyici tarafında hata olursa yayını baştan iste
+    if (!localStream && shareFrom && d.type !== 'ice') { dropViewer(); clearTimeout(retryTimer); retryTimer = setTimeout(() => shareFrom && sig(shareFrom, { type: 'want' }), 1500); }
+  }
+}
+async function handleSignal(m, d) {
+  if (d.type === 'ask' && localStream) {
+    const t = { pause: 'durdurmanı', play: 'devam ettirmeni', back: 'biraz geri almanı' }[d.a];
+    if (t) { const msg = 'Karşı taraf ' + t + ' istiyor.'; sys(msg); notify(msg, ''); }
+  } else if (d.type === 'want' && localStream) {
+    peers.get(m.from)?.close();
+    const pc = new RTCPeerConnection(ICE); peers.set(m.from, pc);
+    localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+    pc.onicecandidate = e => e.candidate && sig(m.from, { type: 'ice', c: e.candidate });
+    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) { pc.close(); if (peers.get(m.from) === pc) peers.delete(m.from); } };
+    await smooth(pc);   // bit hızı/akıcılık ayarını ilk tekliften önce uygula
+    await pc.setLocalDescription(hifi(await pc.createOffer()));
+    sig(m.from, { type: 'offer', sdp: pc.localDescription });
+
+  } else if (d.type === 'offer') {
+    if (viewerPc) viewerPc.close();
+    const pc = viewerPc = new RTCPeerConnection(ICE);
+    watch(pc, m.from);
+    pc.ontrack = e => showShare(e.streams[0], false);
+    pc.onicecandidate = e => e.candidate && sig(m.from, { type: 'ice', c: e.candidate });
+    await pc.setRemoteDescription(d.sdp);
+    viewerIce.forEach(c => addIce(pc, c)); viewerIce = []; flushIce(pc);
+    await pc.setLocalDescription(hifi(await pc.createAnswer()));
+    sig(m.from, { type: 'answer', sdp: pc.localDescription });
+  } else if (d.type === 'answer') {
+    const pc = peers.get(m.from); if (pc) { await pc.setRemoteDescription(d.sdp); flushIce(pc); await smooth(pc); }
+  } else if (d.type === 'ice') {
+    const pc = localStream ? peers.get(m.from) : viewerPc;
+    if (pc) addIce(pc, d.c); else if (!localStream) viewerIce.push(d.c);
+  }
+}
+
+</script>
+</body>
+</html>
