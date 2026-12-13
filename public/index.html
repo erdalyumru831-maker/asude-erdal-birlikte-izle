@@ -597,7 +597,7 @@ function hifi(d) {
 async function smooth(pc) {
   for (const sn of pc.getSenders()) {
     if (sn.track?.kind !== 'video') continue;
-    const p = sn.getParameters(); if (!p.encodings?.length) p.encodings = [{}];
+    const p = sn.getParameters(); if (!p.encodings?.length) continue;
     p.encodings[0].maxBitrate = 2500000; p.encodings[0].maxFramerate = 30;
     p.degradationPreference = 'maintain-framerate';
     await sn.setParameters(p).catch(() => {});
@@ -627,7 +627,6 @@ async function handleSignal(m, d) {
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     pc.onicecandidate = e => e.candidate && sig(m.from, { type: 'ice', c: e.candidate });
     pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) { pc.close(); if (peers.get(m.from) === pc) peers.delete(m.from); } };
-    await smooth(pc);   // bit hızı/akıcılık ayarını ilk tekliften önce uygula
     await pc.setLocalDescription(hifi(await pc.createOffer()));
     sig(m.from, { type: 'offer', sdp: pc.localDescription });
 
